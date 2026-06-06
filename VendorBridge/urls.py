@@ -7,6 +7,7 @@ from django.shortcuts import redirect
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('vendor/', include('Vendors.urls')),
+    path('procurement/', include('Procurement.urls')),
     path('', lambda request: redirect('vendor_login')),
 ]
 

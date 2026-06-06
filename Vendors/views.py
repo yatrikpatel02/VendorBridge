@@ -69,6 +69,8 @@ def vendor_register(request):
 
 def vendor_login(request):
     if request.user.is_authenticated:
+        if request.user.is_staff:
+            return redirect("procurement_dashboard")
         return redirect("vendor_dashboard")
 
     if request.method == "POST":
@@ -77,6 +79,8 @@ def vendor_login(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, f"Welcome back, {user.first_name}!")
+            if user.is_staff:
+                return redirect("procurement_dashboard")
             return redirect("vendor_dashboard")
     else:
         form = VendorLoginForm()
@@ -96,6 +100,8 @@ def vendor_logout(request):
 
 @login_required(login_url="vendor_login")
 def vendor_dashboard(request):
+    if request.user.is_staff:
+        return redirect("procurement_dashboard")
     vendor = get_vendor(request.user)
     if not vendor:
         messages.error(request, "No vendor profile found. Please register.")

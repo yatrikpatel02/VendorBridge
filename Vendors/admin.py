@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils import timezone
 from .models import (
     Vendor,
     VendorDocument,
@@ -37,6 +38,66 @@ class QuotationItemInline(admin.TabularInline):
     readonly_fields = ("total_price",)
 
 
+# ── Admin Actions ─────────────────────────────────────────────────────────────
+
+def approve_vendors(modeladmin, request, queryset):
+    updated = queryset.update(
+        status=Vendor.Status.APPROVED,
+        approved_by=request.user,
+        approved_at=timezone.now(),
+    )
+    for vendor in queryset:
+        ApprovalWorkflow.objects.create(
+            entity_type=ApprovalWorkflow.EntityType.VENDOR,
+            entity_id=vendor.id,
+            action=ApprovalWorkflow.Action.APPROVED,
+            performed_by=request.user,
+            comments="Approved via Django admin",
+        )
+    modeladmin.message_user(
+        request,
+        f"Successfully approved {updated} vendor(s).",
+    )
+
+
+approve_vendors.short_description = "Approve selected vendors"
+
+
+def reject_vendors(modeladmin, request, queryset):
+    updated = queryset.update(status=Vendor.Status.REJECTED)
+    for vendor in queryset:
+        ApprovalWorkflow.objects.create(
+            entity_type=ApprovalWorkflow.EntityType.VENDOR,
+            entity_id=vendor.id,
+            action=ApprovalWorkflow.Action.REJECTED,
+            performed_by=request.user,
+            comments="Rejected via Django admin",
+        )
+    modeladmin.message_user(
+        request,
+        f"Successfully rejected {updated} vendor(s).",
+    )
+
+
+reject_vendors.short_description = "Reject selected vendors"
+
+
+def publish_rfqs(modeladmin, request, queryset):
+    updated = queryset.update(status=RFQ.Status.PUBLISHED)
+    modeladmin.message_user(request, f"Published {updated} RFQ(s).")
+
+
+publish_rfqs.short_description = "Publish selected RFQs"
+
+
+def close_rfqs(modeladmin, request, queryset):
+    updated = queryset.update(status=RFQ.Status.CLOSED)
+    modeladmin.message_user(request, f"Closed {updated} RFQ(s).")
+
+
+close_rfqs.short_description = "Close selected RFQs"
+
+
 class PurchaseOrderItemInline(admin.TabularInline):
     model = PurchaseOrderItem
     extra = 0
@@ -66,6 +127,7 @@ class VendorAdmin(admin.ModelAdmin):
     readonly_fields = ("company_code", "created_at", "updated_at")
     inlines = [VendorDocumentInline]
     list_editable = ("status",)
+    actions = (approve_vendors, reject_vendors)
 
 
 @admin.register(VendorCategory)
@@ -98,6 +160,7 @@ class RFQAdmin(admin.ModelAdmin):
     search_fields = ("rfq_number", "title")
     readonly_fields = ("rfq_number", "created_at", "updated_at")
     inlines = [RFQItemInline]
+    actions = (publish_rfqs, close_rfqs)
 
 
 @admin.register(Quotation)
